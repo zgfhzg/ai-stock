@@ -66,6 +66,16 @@ pub fn app_router() -> Router<AppState> {
             get(overseas_order_logs).post(place_overseas_order),
         )
         .route("/api/crypto/config", get(crypto_config))
+        .route("/api/crypto/instruments/search", get(crypto_instrument_search))
+        .route("/api/crypto/news", get(crate::crypto_research::news))
+        .route(
+            "/api/crypto/news/collect",
+            post(crate::crypto_research::collect),
+        )
+        .route(
+            "/api/crypto/research",
+            get(crate::crypto_research::latest).post(crate::crypto_research::generate),
+        )
         .route(
             "/api/crypto/instruments/:market_type",
             get(crypto_instruments),
@@ -293,6 +303,18 @@ async fn crypto_instruments(
     Path(market_type): Path<String>,
 ) -> ApiResult<Json<Vec<CryptoInstrument>>> {
     Ok(Json(crypto::instruments(&market_type)?))
+}
+
+#[derive(Deserialize)]
+struct CryptoSearchQuery {
+    q: String,
+    market_type: String,
+}
+
+async fn crypto_instrument_search(
+    Query(query): Query<CryptoSearchQuery>,
+) -> ApiResult<Json<Vec<CryptoInstrument>>> {
+    Ok(Json(crypto::search_instruments(&query.market_type, &query.q)?))
 }
 
 async fn crypto_quote(

@@ -28,6 +28,7 @@ pub struct CryptoConfigStatus {
 pub struct CryptoInstrument {
     pub symbol: String,
     pub name: String,
+    pub name_ko: String,
     pub venue: String,
     pub market_type: String,
     pub quote_asset: String,
@@ -121,6 +122,47 @@ pub fn instruments(market_type: &str) -> ApiResult<Vec<CryptoInstrument>> {
         .into_iter()
         .filter(|instrument| instrument.market_type == market_type)
         .collect())
+}
+
+pub fn search_instruments(market_type: &str, query: &str) -> ApiResult<Vec<CryptoInstrument>> {
+    let instruments = instruments(market_type)?;
+    let query = search_key(query);
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    if query.chars().count() > 64 {
+        return validation_error(
+            "invalid_crypto_search",
+            "검색어는 64자 이내로 입력해 주세요.",
+        );
+    }
+    let mut matches = instruments
+        .into_iter()
+        .filter(|item| {
+            [&item.symbol, &item.name, &item.name_ko]
+                .iter()
+                .any(|value| search_key(value).contains(&query))
+                || (item.symbol == "XRPUSDT"
+                    && ("ripple".contains(&query) || "엑스알피".contains(&query)))
+                || (item.symbol == "BNBUSDT"
+                    && ("바이낸스코인".contains(&query) || "binancecoin".contains(&query)))
+        })
+        .collect::<Vec<_>>();
+    matches.sort_by_key(|item| {
+        let ticker = item.symbol.strip_suffix("USDT").unwrap_or(&item.symbol);
+        ![item.symbol.as_str(), ticker, &item.name, &item.name_ko]
+            .iter()
+            .any(|value| search_key(value) == query)
+    });
+    Ok(matches)
+}
+
+fn search_key(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_lowercase()
 }
 
 pub async fn quote(state: &AppState, market_type: &str, symbol: &str) -> ApiResult<CryptoQuote> {
@@ -246,6 +288,15 @@ fn instrument(
     CryptoInstrument {
         symbol: symbol.to_string(),
         name: name.to_string(),
+        name_ko: match symbol {
+            "BTCUSDT" => "비트코인",
+            "ETHUSDT" => "이더리움",
+            "SOLUSDT" => "솔라나",
+            "XRPUSDT" => "리플",
+            "BNBUSDT" => "비앤비",
+            _ => name,
+        }
+        .to_string(),
         venue: "Binance".to_string(),
         market_type: market_type.to_string(),
         quote_asset: "USDT".to_string(),
@@ -386,4 +437,37 @@ fn file_error(
             message: error.to_string(),
         }),
     )
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+    #[test]
+    fn resolves_korean_english_tickers_and_aliases() {
+        for (query, symbol) in [
+            ("비트 코인", "BTCUSDT"),
+            ("bitcoin", "BTCUSDT"),
+            ("btc", "BTCUSDT"),
+            ("ETHUSDT", "ETHUSDT"),
+            ("이더리움", "ETHUSDT"),
+            ("ripple", "XRPUSDT"),
+            ("엑스알피", "XRPUSDT"),
+        ] {
+            let Ok(results) = search_instruments("spot", query) else {
+                panic!("search failed");
+            };
+            assert_eq!(results.len(), 1, "{query}");
+            assert_eq!(results[0].symbol, symbol);
+        }
+    }
+    #[test]
+    fn limits_results_to_supported_market_and_handles_no_match() {
+        assert!(matches!(search_instruments("spot", "바이낸스코인"), Ok(rows) if rows.is_empty()));
+        assert!(
+            matches!(search_instruments("futures", "바이낸스코인"), Ok(rows) if rows.len() == 1 && rows[0].symbol == "BNBUSDT")
+        );
+        assert!(matches!(search_instruments("spot", "미지원종목"), Ok(rows) if rows.is_empty()));
+        assert!(matches!(search_instruments("spot", "  "), Ok(rows) if rows.is_empty()));
+        assert!(search_instruments("unknown", "BTC").is_err());
+    }
 }

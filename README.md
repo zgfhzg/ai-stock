@@ -139,3 +139,22 @@ python3 infra/scripts/update_stock_catalog.py
 - 국내주식 현재가: `GET /uapi/domestic-stock/v1/quotations/inquire-price`
 - 국내주식 잔고조회: `GET /uapi/domestic-stock/v1/trading/inquire-balance`
 - 국내주식 현금주문: `POST /uapi/domestic-stock/v1/trading/order-cash`
+
+### 해외 코인 뉴스와 조건부 전략
+
+코인 현물·선물 탭의 `종목명으로 전망 검색`에서 한글 이름·영문 이름·티커(예: 비트코인, Bitcoin, BTC)를 검색할 수 있습니다. 현재 탭에서 지원하는 종목만 반환하며 `전망 조회`를 누르면 해당 종목의 저장된 보고서를 조회합니다. 저장된 결과가 없거나 만료됐으면 생성 버튼으로 새 분석을 실행합니다. 검색과 저장된 결과 조회에는 AI 호출이 없고, 주문 폼의 종목도 바꾸지 않습니다. API는 `GET /api/crypto/instruments/search?market_type=spot&q=비트코인`입니다.
+
+코인 현물·선물 탭에서 `뉴스 수집` 또는 `전망·전략 생성`을 누르면 CoinDesk·Cointelegraph RSS의 최근 48시간 기사를 수집합니다. 생성 버튼은 먼저 뉴스를 갱신한 뒤 선택한 코인의 Binance 24시간 시세와 최신 기사 최대 30건을 전략 서비스에 전달합니다. RSS 제목·요약만 사용하며 기사 전문, 캔들·호가 분석이나 예측 정확도 검증은 포함하지 않습니다. 자동 수집 일정과 자동 주문에는 연결하지 않습니다.
+
+전략 서비스의 `OPENAI_API_KEY`와 `OPENAI_NEWS_MODEL`(기본 `gpt-4o-mini`)을 사용합니다. 버튼을 누를 때마다 AI 비용이 발생할 수 있으며 국내주식 뉴스 분석의 일일 한도와는 별도입니다. 키가 없거나 인증·모델 호출이 실패하면 오류를 표시하고 임의의 예측을 반환하지 않습니다. 키는 서버 환경변수에만 저장합니다.
+
+결과에는 상승·중립·하락 전망, 매수/롱·숏 후보 또는 관망, 기사 출처, 확인 조건, 전망 폐기 조건, 진입·익절·손절 계획가가 포함됩니다. 현물은 숏을 금지하고, 선물 후보도 레버리지 1배로 계산합니다. 제안 명목금액은 `max_crypto_order_amount_usdt` 이내이며 손절가 기준 손실을 그 한도의 1% 이내로 제한합니다. 이 한도는 총자산 기준 위험 예산이 아니며 실제 체결·수수료·슬리피지를 보장하지 않습니다. 확신도는 모델의 주관적 근거 평가이며 수익 확률이 아닙니다.
+
+기사와 코인·시장별 최신 보고서는 `NEWS_DB_PATH`의 별도 `crypto_research_cache` 테이블에 저장합니다. 전략은 시세 조회 시각 기준 최대 4시간 후 만료되며, 화면에서 만료를 표시합니다. 새 보고서 생성 실패 시 이전 보고서는 유지됩니다.
+
+선물 탭에서는 USDT 무기한 선물의 `/fapi/v1/ticker/24hr` 시세를 사용해 롱·숏·관망 전략을 생성하며 현물 보고서와 분리해 저장합니다. 숏은 익절가가 진입가보다 낮고 손절가가 진입가보다 높아야 합니다. 전략 수량은 1배 기준으로 계산하며 모의주문 폼의 레버리지 선택과는 별개입니다. 펀딩비·계좌 증거금·청산가는 분석에 포함하지 않습니다.
+
+- `GET /api/crypto/news`: 저장된 최신 기사 중 최근 48시간 조회
+- `POST /api/crypto/news/collect`: RSS 수집 및 URL 중복 제거, 일부 출처 실패 표시
+- `POST /api/crypto/research`: `{"symbol":"BTCUSDT","market_type":"spot"}`로 보고서 생성 (`futures` 지원)
+- `GET /api/crypto/research?symbol=BTCUSDT&market_type=spot`: 저장된 보고서 조회

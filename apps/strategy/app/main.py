@@ -6,9 +6,24 @@ from pydantic import BaseModel
 from app.news_analysis import NewsAnalysisRequest, NewsAnalysisResponse, analyze_news
 from app.daily_outlook import DailyOutlookRequest, DailyOutlookResponse, generate_daily_outlooks
 from app.trade_plan import TradePlanRequest, TradePlanResponse, generate_trade_plan
+from app.crypto_research import ResearchRequest, ResearchResponse, generate_crypto_research
+from fastapi import HTTPException
+from openai import AuthenticationError, OpenAIError
 
 
 app = FastAPI(title="AI Stock Strategy")
+
+
+@app.post("/crypto/research")
+def create_crypto_research(request: ResearchRequest) -> ResearchResponse:
+    try:
+        return generate_crypto_research(request)
+    except AuthenticationError as error:
+        raise HTTPException(status_code=503, detail="OPENAI_API_KEY 인증 실패: 서버의 API 키를 확인해 주세요.") from error
+    except OpenAIError as error:
+        raise HTTPException(status_code=503, detail="AI 제공자 요청 실패: 연결 상태·사용 한도·모델 설정을 확인해 주세요.") from error
+    except (RuntimeError, ValueError) as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
 
 @app.post("/strategy/trade-plan")

@@ -1895,3 +1895,15 @@ h2 {
     text-align: left;
   }
 }
+/* Evidence and plans in the crypto workspace. */
+.crypto-research { overflow-wrap: anywhere; }
+.crypto-research p { line-height: 1.7; }
+.crypto-research ul { padding-left: 20px; line-height: 1.8; }
+.crypto-research-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.crypto-research-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.crypto-research-prices dd { margin: 4px 0; font-weight: 600; }
+.crypto-research-report { border-top: 1px solid var(--border, #334155); margin-top: 16px; padding-top: 12px; }
+.crypto-research-search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.crypto-research-search-form input { flex: 1; min-width: 160px; padding: 10px; }
+.crypto-research-search-results { list-style: none; padding: 0; }
+.crypto-research-search-results li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; }

@@ -23,6 +23,7 @@ import {
 import "./styles.css";
 import "./terminal.css";
 import { PricePlans } from "./PricePlans";
+import { CryptoResearch } from "./CryptoResearch";
 
 type SystemStatus = {
   api: string;
@@ -2553,6 +2554,7 @@ function CryptoWorkspace({
 
   return (
     <section className="content-grid">
+      <CryptoResearch apiBaseUrl={apiBaseUrl} symbol={orderSymbol} marketType={marketType} />
       <div className="panel">
         <div className="panel-header">
           <h2>{isFutures ? "선물 마켓" : "코인 마켓"}</h2>
