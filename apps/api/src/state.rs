@@ -18,6 +18,7 @@ pub struct AppState {
     pub auto_run_lock: Arc<Mutex<()>>,
     pub kis_request_gate: Arc<Mutex<tokio::time::Instant>>,
     pub dashboard_cache: Arc<crate::dashboard_cache::DashboardCache>,
+    pub crypto_catalog: Arc<crate::crypto_catalog::CatalogCache>,
 }
 
 #[derive(Clone)]
@@ -46,6 +47,7 @@ impl AppState {
             auto_run_lock: Arc::new(Mutex::new(())),
             kis_request_gate: Arc::new(Mutex::new(tokio::time::Instant::now())),
             dashboard_cache: Arc::new(crate::dashboard_cache::DashboardCache::default()),
+            crypto_catalog: Arc::new(crate::crypto_catalog::CatalogCache::default()),
         }
     }
 }

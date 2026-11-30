@@ -124,47 +124,6 @@ pub fn instruments(market_type: &str) -> ApiResult<Vec<CryptoInstrument>> {
         .collect())
 }
 
-pub fn search_instruments(market_type: &str, query: &str) -> ApiResult<Vec<CryptoInstrument>> {
-    let instruments = instruments(market_type)?;
-    let query = search_key(query);
-    if query.is_empty() {
-        return Ok(Vec::new());
-    }
-    if query.chars().count() > 64 {
-        return validation_error(
-            "invalid_crypto_search",
-            "검색어는 64자 이내로 입력해 주세요.",
-        );
-    }
-    let mut matches = instruments
-        .into_iter()
-        .filter(|item| {
-            [&item.symbol, &item.name, &item.name_ko]
-                .iter()
-                .any(|value| search_key(value).contains(&query))
-                || (item.symbol == "XRPUSDT"
-                    && ("ripple".contains(&query) || "엑스알피".contains(&query)))
-                || (item.symbol == "BNBUSDT"
-                    && ("바이낸스코인".contains(&query) || "binancecoin".contains(&query)))
-        })
-        .collect::<Vec<_>>();
-    matches.sort_by_key(|item| {
-        let ticker = item.symbol.strip_suffix("USDT").unwrap_or(&item.symbol);
-        ![item.symbol.as_str(), ticker, &item.name, &item.name_ko]
-            .iter()
-            .any(|value| search_key(value) == query)
-    });
-    Ok(matches)
-}
-
-fn search_key(value: &str) -> String {
-    value
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>()
-        .to_lowercase()
-}
-
 pub async fn quote(state: &AppState, market_type: &str, symbol: &str) -> ApiResult<CryptoQuote> {
     let market_type = normalize_market_type(market_type)?;
     let symbol = normalize_symbol(symbol)?;
@@ -356,7 +315,7 @@ fn validate_crypto_risk(state: &AppState, request: &CryptoOrderRequest) -> ApiRe
     Ok(())
 }
 
-fn normalize_market_type(market_type: &str) -> ApiResult<String> {
+pub(crate) fn normalize_market_type(market_type: &str) -> ApiResult<String> {
     let market_type = market_type.trim().to_ascii_lowercase();
     if market_type == "spot" || market_type == "futures" {
         return Ok(market_type);
@@ -368,11 +327,13 @@ fn normalize_market_type(market_type: &str) -> ApiResult<String> {
     )
 }
 
-fn normalize_symbol(symbol: &str) -> ApiResult<String> {
+pub(crate) fn normalize_symbol(symbol: &str) -> ApiResult<String> {
     let symbol = symbol.trim().to_ascii_uppercase();
-    if symbol.len() >= 6
-        && symbol.len() <= 20
-        && symbol.chars().all(|char| char.is_ascii_alphanumeric())
+    if symbol.chars().count() >= 6
+        && symbol.chars().count() <= 64
+        && symbol
+            .chars()
+            .all(|char| char.is_alphanumeric() || char == '_')
     {
         return Ok(symbol);
     }
@@ -437,37 +398,4 @@ fn file_error(
             message: error.to_string(),
         }),
     )
-}
-
-#[cfg(test)]
-mod search_tests {
-    use super::*;
-    #[test]
-    fn resolves_korean_english_tickers_and_aliases() {
-        for (query, symbol) in [
-            ("비트 코인", "BTCUSDT"),
-            ("bitcoin", "BTCUSDT"),
-            ("btc", "BTCUSDT"),
-            ("ETHUSDT", "ETHUSDT"),
-            ("이더리움", "ETHUSDT"),
-            ("ripple", "XRPUSDT"),
-            ("엑스알피", "XRPUSDT"),
-        ] {
-            let Ok(results) = search_instruments("spot", query) else {
-                panic!("search failed");
-            };
-            assert_eq!(results.len(), 1, "{query}");
-            assert_eq!(results[0].symbol, symbol);
-        }
-    }
-    #[test]
-    fn limits_results_to_supported_market_and_handles_no_match() {
-        assert!(matches!(search_instruments("spot", "바이낸스코인"), Ok(rows) if rows.is_empty()));
-        assert!(
-            matches!(search_instruments("futures", "바이낸스코인"), Ok(rows) if rows.len() == 1 && rows[0].symbol == "BNBUSDT")
-        );
-        assert!(matches!(search_instruments("spot", "미지원종목"), Ok(rows) if rows.is_empty()));
-        assert!(matches!(search_instruments("spot", "  "), Ok(rows) if rows.is_empty()));
-        assert!(search_instruments("unknown", "BTC").is_err());
-    }
 }

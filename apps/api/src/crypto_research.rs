@@ -198,18 +198,8 @@ pub async fn collect(State(state): State<AppState>) -> ApiResult<Json<NewsSnapsh
 }
 
 fn normalize(selection: Selection) -> ApiResult<Selection> {
-    let symbol = selection.symbol.trim().to_ascii_uppercase();
-    let market_type = selection.market_type.trim().to_ascii_lowercase();
-    if !crypto::instruments(&market_type)?
-        .iter()
-        .any(|i| i.symbol == symbol)
-    {
-        return Err(api_error(
-            StatusCode::BAD_REQUEST,
-            "unsupported_crypto_symbol",
-            "Select a supported coin.",
-        ));
-    }
+    let symbol = crypto::normalize_symbol(&selection.symbol)?;
+    let market_type = crypto::normalize_market_type(&selection.market_type)?;
     Ok(Selection {
         symbol,
         market_type,
@@ -242,6 +232,7 @@ pub async fn generate(
             "Another crypto analysis is running.",
         )
     })?;
+    crate::crypto_catalog::resolve(&state, &selection.market_type, &selection.symbol).await?;
     let news = snapshot(&state)?;
     if news.articles.is_empty() {
         return Err(failure("Collect recent crypto news first."));
@@ -315,11 +306,21 @@ mod tests {
     #[tokio::test]
     async fn uses_market_specific_quotes_and_keeps_spot_and_futures_reports_separate() {
         let mock = Router::new()
+            .route("/api/v3/exchangeInfo", get(|| async { Json(json!({"symbols":[
+                {"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT","status":"TRADING"},
+                {"symbol":"BNBUSDT","baseAsset":"BNB","quoteAsset":"USDT","status":"TRADING"},
+                {"symbol":"DOGEUSDT","baseAsset":"DOGE","quoteAsset":"USDT","status":"TRADING"}
+            ]})) }))
+            .route("/fapi/v1/exchangeInfo", get(|| async { Json(json!({"symbols":[
+                {"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT","status":"TRADING","contractType":"PERPETUAL"},
+                {"symbol":"BNBUSDT","baseAsset":"BNB","quoteAsset":"USDT","status":"TRADING","contractType":"PERPETUAL"},
+                {"symbol":"DOGEUSDT","baseAsset":"DOGE","quoteAsset":"USDT","status":"TRADING","contractType":"PERPETUAL"}
+            ]})) }))
             .route(
                 "/api/v3/ticker/24hr",
                 get(|| async {
                     Json(json!({
-                        "symbol":"BTCUSDT", "lastPrice":"100", "priceChange":"1",
+                        "symbol":"DOGEUSDT", "lastPrice":"100", "priceChange":"1",
                         "priceChangePercent":"1", "highPrice":"105", "lowPrice":"95", "volume":"500"
                     }))
                 }),
@@ -328,7 +329,7 @@ mod tests {
                 "/fapi/v1/ticker/24hr",
                 get(|| async {
                     Json(json!({
-                        "symbol":"BTCUSDT", "lastPrice":"200", "priceChange":"-2",
+                        "symbol":"DOGEUSDT", "lastPrice":"200", "priceChange":"-2",
                         "priceChangePercent":"-1", "highPrice":"205", "lowPrice":"195", "volume":"800"
                     }))
                 }),
@@ -336,7 +337,7 @@ mod tests {
             .route(
                 "/crypto/research",
                 post(|Json(body): Json<Value>| async move {
-                    assert_eq!(body["symbol"], "BTCUSDT");
+                    assert_eq!(body["symbol"], "DOGEUSDT");
                     let futures = body["market_type"] == "futures";
                     assert_eq!(body["current_price"], if futures { 200.0 } else { 100.0 });
                     assert_eq!(body["change_percent_24h"], if futures { -1.0 } else { 1.0 });
@@ -361,6 +362,7 @@ mod tests {
         config.crypto_futures_base_url = base.clone();
         config.strategy_url = base;
         let state = AppState::new(config);
+        state.crypto_catalog.seed_test_names().await;
         let saved = save(
             &state,
             "news",
@@ -379,7 +381,10 @@ mod tests {
         for (market, query, expected) in [
             ("spot", "비트 코인", Some("BTCUSDT")),
             ("futures", "바이낸스코인", Some("BNBUSDT")),
-            ("spot", "바이낸스코인", None),
+            ("spot", "바이낸스코인", Some("BNBUSDT")),
+            ("spot", "도지코인", Some("DOGEUSDT")),
+            ("futures", "DOGE", Some("DOGEUSDT")),
+            ("spot", "미상장종목", None),
         ] {
             let rows: Vec<Value> = state
                 .http
@@ -406,7 +411,7 @@ mod tests {
             let response = generate(
                 State(state.clone()),
                 Json(Selection {
-                    symbol: "BTCUSDT".into(),
+                    symbol: "DOGEUSDT".into(),
                     market_type: market.into(),
                 }),
             )
@@ -425,7 +430,7 @@ mod tests {
             let Ok(Json(restored)) = latest(
                 State(state.clone()),
                 Query(Selection {
-                    symbol: "BTCUSDT".into(),
+                    symbol: "DOGEUSDT".into(),
                     market_type: market.into(),
                 }),
             )

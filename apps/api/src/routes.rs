@@ -312,9 +312,10 @@ struct CryptoSearchQuery {
 }
 
 async fn crypto_instrument_search(
+    State(state): State<AppState>,
     Query(query): Query<CryptoSearchQuery>,
 ) -> ApiResult<Json<Vec<CryptoInstrument>>> {
-    Ok(Json(crypto::search_instruments(&query.market_type, &query.q)?))
+    Ok(Json(crate::crypto_catalog::search_instruments(&state, &query.market_type, &query.q).await?))
 }
 
 async fn crypto_quote(

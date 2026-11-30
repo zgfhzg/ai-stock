@@ -1899,11 +1899,42 @@ h2 {
 .crypto-research { overflow-wrap: anywhere; }
 .crypto-research p { line-height: 1.7; }
 .crypto-research ul { padding-left: 20px; line-height: 1.8; }
-.crypto-research-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.crypto-research-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
 .crypto-research-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .crypto-research-prices dd { margin: 4px 0; font-weight: 600; }
 .crypto-research-report { border-top: 1px solid var(--border, #334155); margin-top: 16px; padding-top: 12px; }
-.crypto-research-search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.crypto-research-search-form input { flex: 1; min-width: 160px; padding: 10px; }
-.crypto-research-search-results { list-style: none; padding: 0; }
-.crypto-research-search-results li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; }
+.crypto-research-search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.crypto-research-search-form label { width: 100%; font-size: 13px; }
+.crypto-research-search-form input { flex: 1; min-width: 160px; padding: 12px 14px; border-radius: 8px; }
+.crypto-research-search-form button, .crypto-research-search-results button, .crypto-action-card button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; white-space: nowrap; }
+.crypto-research-search-results { list-style: none; padding: 0; max-height: 320px; overflow: auto; margin: 12px 0; }
+.crypto-research-search-results li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 4px; border-bottom: 1px solid #e5e7eb; }
+.crypto-research-search-results small { display: block; margin-top: 4px; color: #64748b; }
+.crypto-selected-asset { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 16px; background: #f1f5f9; border-radius: 8px; margin-top: 16px; }
+.crypto-selected-asset > span { color: #64748b; font-size: 12px; }
+.crypto-market-badge { display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid #dbe3ec; border-radius: 20px; font-size: 12px; white-space: nowrap; }
+.crypto-action-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 20px; border: 1px solid #dbe3ec; border-radius: 12px; }
+.crypto-action-primary { background: #f0f7ff; border-color: #b8d8ff; }
+.crypto-action-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #e8eef5; color: #475569; }
+.crypto-action-primary .crypto-action-icon { background: #dcecff; color: #2563eb; }
+.crypto-action-copy h3 { margin: 0 0 6px; font-size: 16px; }
+.crypto-action-copy p { margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
+.crypto-action-copy small, .crypto-research-help { color: #64748b; font-size: 12px; }
+.crypto-action-card button { grid-column: 1 / -1; width: 100%; margin-top: 8px; }
+.crypto-action-card .ghost-button { border: 1px solid #cbd5e1; border-radius: 8px; background: white; color: #334155; padding: 10px 16px; }
+.crypto-action-primary button, .crypto-research-search-form button { border: 1px solid #2563eb; border-radius: 8px; background: #2563eb; color: white; padding: 10px 18px; }
+.crypto-research-scope { margin: 12px 0; font-size: 13px; color: #64748b; }
+.crypto-research-scope summary { cursor: pointer; }
+.crypto-research-progress { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #2563eb; }
+.crypto-research-empty { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 32px 16px; margin: 20px 0; border: 1px dashed #cbd5e1; border-radius: 10px; color: #64748b; }
+.crypto-research-empty p { margin: 0; font-size: 13px; }
+.crypto-spin { animation: crypto-spin 1s linear infinite; }
+@keyframes crypto-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .crypto-spin { animation: none; } }
+@media (max-width: 700px) {
+  .crypto-research-actions { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .crypto-action-card { padding: 16px; }
+  .crypto-research-search-results li { flex-wrap: wrap; }
+  .crypto-research-search-results button { margin-left: auto; }
+  .crypto-research-heading { flex-wrap: wrap; }
+}
